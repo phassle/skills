@@ -48,10 +48,9 @@ domain-modeling dependencies once through the host's normal skill mechanism or
 by reading their SKILL.md files directly. Keep their instructions authoritative
 instead of copying them here.
 
-Apply these skills to the acceptance decisions in this Spec. Follow
-`docs/agents/domain.md` when resolving their default glossary paths: in this
-repo, `docs/domain-glossary.md` replaces `GLOSSARY.md`, and architecture
-decisions live in `docs/adr/`.
+Apply these skills to the acceptance decisions in this Spec. Where the
+project has `docs/agents/domain.md`, it names the glossary and the
+architecture-decision locations; it overrides the skills' default paths.
 
 ## 1. Destination: name the outcome, find the tracker and choose the ticket
 
