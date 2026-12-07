@@ -72,7 +72,7 @@ A Spec says what a feature should do. Whoever writes the UI tests needs more tha
 
 ![Gherkin saved in the Spec: each scenario tagged with its ticket and the criteria it covers](./docs/spec-to-scenarios-gherkin.png)
 
-It writes neither test code nor a test plan — that's the test writer's job. Manual invocation only (`/spec-to-scenarios` in Claude Code, `$spec-to-scenarios` in Codex). Needs Matt Pocock's `grill-with-docs`, `grilling`, `domain-modeling` and `setup-matt-pocock-skills` installed alongside it; it stops and says so if they're missing.
+It writes neither test code nor a test plan — that's the test writer's job. Manual invocation only (`/spec-to-scenarios` in Claude Code, `$spec-to-scenarios` in Codex). Needs Matt Pocock's `grill-with-docs`, `grilling`, `domain-modeling` and `setup-matt-pocock-skills`, installed alongside it or through the `mattpocock-skills` plugin; it stops and says so if they're missing. Ask for a draft to run it without writing to the tracker.
 
 ### `/discover-conventions` — agree on how the codebase is written, decision by decision
 
