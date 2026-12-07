@@ -38,7 +38,9 @@ Step 4. Report each item as verified, missing or unverified, with its evidence:
 
 - **App:** how it is built (solution or project, build command), where the exe
   lands, and whether the feature's windows and controls exist yet. An exe that
-  builds does not prove the feature runs.
+  builds does not prove the feature runs. Start it for a live check only after
+  SKILL.md step 4's safety check; otherwise report it as unverified with the
+  reason.
 - **Start state:** the launch arguments that put the app in each scenario's
   Given, such as a data file and a fixed date; each scenario's Givens must be
   reachable from them plus UI actions. Record the exact arguments the tests use.

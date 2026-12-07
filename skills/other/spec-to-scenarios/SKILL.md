@@ -3,7 +3,7 @@ name: spec-to-scenarios
 description: "Prepare acceptance scenarios for a web or Windows desktop app and save the Gherkin in the Spec on the user's chosen ticket, with a brief for whoever writes the UI tests."
 disable-model-invocation: true
 metadata:
-  version: 0.2.0
+  version: 0.3.0
 ---
 
 # Spec to scenarios
@@ -18,6 +18,15 @@ the destination ticket is where the resulting Spec/Gherkin is saved. They may
 be the same ticket when the user designates it.
 Invoke as `/spec-to-scenarios` in Claude or `$spec-to-scenarios` in Codex.
 Use the user's language for the conversation and the project's language for scenarios.
+
+**Draft only.** When the user asks for a draft (a dry run, "just testing",
+"don't write anything"), or declines the save in step 5, run in draft-only
+mode: do steps 1 to 4 as usual and read the tracker, but write nothing to it
+(no description edits, comments or labels) and no glossary or ADR files; show
+those changes as proposals instead. Step 5 then shows the full proposed ticket
+change and the brief in chat, and writes the brief file only if the user asks.
+Classify as usual and report the publication state as **unpublished (draft
+only)**; the next step is a run that saves.
 
 The chain is **Ticket → Criteria → Scenarios → Environment**. A Spec holds
 requirements; implementation tickets identify which scenarios they make pass.
@@ -43,19 +52,26 @@ below says "the route file", it means that file's section of the same name.
 ## Required skills
 
 Before step 1, check that these Matt Pocock skills are available and their
-SKILL.md files can be read:
+SKILL.md files can be read. Find each by its skill name; the links show where
+a sibling install puts it:
 
 - [grill-with-docs](../grill-with-docs/SKILL.md): combines the interview and domain workflow.
 - [domain-modeling](../domain-modeling/SKILL.md): terminology, glossary and architecture decisions.
 - [grilling](../grilling/SKILL.md): questioning rounds; required by grill-with-docs.
 - [setup-matt-pocock-skills](../setup-matt-pocock-skills/SKILL.md): finding the project's issue tracker and its configuration.
 
-Resolve links from this skill's canonical directory, following symlinks. If a
-linked file is absent, check the host's skill catalog and its declared install
-locations before treating the dependency as missing.
+Check these locations in order; a skill found in any of them is available:
 
-If any dependency is missing or unreadable, tell the user which skills are
-unavailable, what they provide and which locations were checked. Explain that
+1. **Siblings** of this skill's canonical directory, following symlinks: the
+   layout `npx skills add` produces.
+2. **The host's skill catalog**: skills it lists by name, with or without a
+   plugin prefix (such as `mattpocock-skills:grilling`).
+3. **The Matt Pocock plugin's install folder**, where skills sit in category
+   folders: `engineering/grill-with-docs`, `engineering/domain-modeling`,
+   `engineering/setup-matt-pocock-skills` and `productivity/grilling`.
+
+If any dependency is missing or unreadable in all three, tell the user which
+skills are unavailable, what they provide and which locations were checked. Explain that
 spec-to-scenarios depends on them and that they must be installed or made
 readable before retrying. Stop before the interview or any Spec/glossary writes.
 
@@ -111,6 +127,11 @@ Read the repository instructions and, where present, consult:
 - `docs/test-tags.md`: tag vocabulary and required scenario coverage.
 - `docs/testing/pr-evidence.md`: the evidence a UI test run must leave (plans, recordings, screenshots).
 
+Find the project's format for acceptance-criterion IDs before step 2 assigns
+any: AGENTS.md / CLAUDE.md, PR templates, existing specs and CI checks (a PR
+gate that requires each `AC-N`, for example). Record the format and where it
+came from; use `AC1` only when none is found, and say so.
+
 If these project facts are undocumented, discover them from existing issues,
 tests and configuration. Ask only for information you cannot retrieve.
 
@@ -160,8 +181,9 @@ information. Reading a complete source Spec does not mean the output has been sa
 Expected results come from the Spec and explicit user decisions. Observing the
 app helps locate screens and controls; it does not establish correct behaviour.
 
-Summarize the story in one sentence. Keep existing criterion IDs; assign `AC1`,
-`AC2`, etc. only where IDs are missing, without collisions or renumbering.
+Summarize the story in one sentence. Keep existing criterion IDs; assign IDs
+in the format found in step 1 (`AC1`, `AC2`, etc. when none was found) only
+where IDs are missing, without collisions or renumbering.
 For each criterion, report OK or a concrete gap:
 
 - Is its outcome observable and verifiable, in the app's UI or at another test level?
@@ -242,10 +264,18 @@ test framework or change CI as part of preparing scenarios.
 Report each item in the route file's **Environment** section as verified,
 missing or unverified, with its evidence.
 
-Check what is available within the authorized environment. Missing screens,
-windows, fixtures or infrastructure become explicit implementation tasks;
-preparing the Spec does not require building them. After any live check of
-the app, follow the route file's **After a live check**.
+Check what is available within the authorized environment. Before starting
+the app for a live check, find out what starting it loads and does: env files
+with real credentials, scheduled jobs, and outbound side effects such as
+orders, payments, emails or writes to shared systems. If starting it could
+touch real accounts or outside systems and no isolated configuration exists
+(fakes, test credentials, a sandbox), do not start it: report the App item as
+unverified with that reason, and list an isolated start as a prerequisite for
+UI tests.
+
+Missing screens, windows, fixtures or infrastructure become explicit
+implementation tasks; preparing the Spec does not require building them. After
+any live check of the app, follow the route file's **After a live check**.
 
 ## 5. Save the agreed result and hand over
 
@@ -257,7 +287,8 @@ The local brief is a copy; it does not replace this save.
 Preserve unrelated issue text. Show a concrete combined change for the clarified
 criteria and the Gherkin block on that destination.
 Apply changes within the user's authorization; when publication still needs
-approval, obtain it once for this change. Prior approval remains valid.
+approval, obtain it once for this change. Prior approval remains valid. If the
+user declines, finish in draft-only mode (see the top of this file).
 
 Append agreed clarifications without silently rewriting the original requirements.
 Add one Gherkin block or replace only the approved existing block, preserving IDs.
