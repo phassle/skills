@@ -17,6 +17,8 @@ Step 4. Report each item as verified, missing or unverified, with its evidence:
 
 - **App:** actual address, how it starts, and whether the feature's screens exist.
   A configured `webServer` command alone does not prove the feature runs.
+  Start it for a live check only after SKILL.md step 4's safety check;
+  otherwise report it as unverified with the reason.
 - **Accounts:** test identities/personas for the relevant roles and tenants.
   Follow existing fixtures. Use saved authentication state only when applicable;
   keep it out of version control. Parallel tests that mutate shared account state
@@ -26,6 +28,22 @@ Step 4. Report each item as verified, missing or unverified, with its evidence:
 - **Outside services:** existing fakes or controlled mocks for services the team
   does not own; acceptance tests use these instead of real customer operations.
 - **Seed test:** the real path and the state it establishes for the planner.
+
+### No Playwright setup
+
+When the repository has no Playwright configuration or seed test, add to the
+brief's environment section the minimum that reaches **Ready for UI tests**,
+with actual paths, commands and ports:
+
+- `@playwright/test` installed, with a `playwright.config.ts` whose
+  `webServer` runs the app's dev command on its port.
+- One seed test (for example `tests/e2e/seed.spec.ts`) that opens the start
+  state the scenarios share.
+- A route-level fixture (`page.route`) for each outside data source the
+  scenarios' Givens depend on, reusing the project's unit-test fixtures where
+  they exist.
+
+These are implementation tasks for the brief; do not build them.
 
 ## After a live check
 
