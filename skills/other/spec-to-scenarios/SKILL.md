@@ -220,7 +220,7 @@ Example of one scenario, not a complete coverage set:
 Feature: Waitlist promotion
 
   # Covers: AC1
-  @BCPLA-142 @booking @happy
+  @SPEC-142 @booking @happy
   Scenario: AS-1 The first waitlisted member receives the available place
     Given Erik is first on the waitlist for Spin 18:00
     When a place in Spin 18:00 becomes available
