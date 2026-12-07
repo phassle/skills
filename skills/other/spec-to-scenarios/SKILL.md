@@ -1,16 +1,16 @@
 ---
 name: spec-to-scenarios
-description: "Prepare acceptance scenarios and save the Gherkin in the Spec on the user's chosen ticket, with a planner brief."
+description: "Prepare acceptance scenarios for a web or Windows desktop app and save the Gherkin in the Spec on the user's chosen ticket, with a brief for whoever writes the UI tests."
 disable-model-invocation: true
 metadata:
-  version: 0.1.0
+  version: 0.2.0
 ---
 
 # Spec to scenarios
 
 The outcome is agreed Gherkin saved in the Spec on the ticket the user designates,
-with a planner brief as a handover copy. Work only on the gaps, using Matt
-Pocock's skills for questioning and domain modeling.
+with a brief as a handover copy for whoever writes the UI tests. Work only on
+the gaps, using Matt Pocock's skills for questioning and domain modeling.
 
 Input: a destination-ticket identifier or URL, with requirements from that
 ticket, another source ticket, or pasted text. A source ticket provides context;
@@ -21,8 +21,24 @@ Use the user's language for the conversation and the project's language for scen
 
 The chain is **Ticket → Criteria → Scenarios → Environment**. A Spec holds
 requirements; implementation tickets identify which scenarios they make pass.
-The planner later explores the running feature and writes a test plan. This
-skill prepares that handover; it writes neither test code nor the test plan.
+The **test writer** later explores the running feature and plans or writes one
+UI test per scenario: Playwright's planner for a web app, a desktop UI test
+skill or practice for a Windows desktop app. This skill prepares that handover; it
+writes neither test code nor a test plan.
+
+## Routes
+
+Steps 1 to 5 are shared. What the environment needs and who the handover
+addresses depend on the kind of app, so the skill has two **routes**, chosen in
+step 1:
+
+- **Web**: a browser app tested with Playwright. Route file:
+  [references/web.md](references/web.md).
+- **Desktop**: a Windows desktop app (`.exe`) driven through UI Automation.
+  Route file: [references/desktop.md](references/desktop.md).
+
+Once the route is chosen, read its route file and only that one. Where a step
+below says "the route file", it means that file's section of the same name.
 
 ## Required skills
 
@@ -48,10 +64,9 @@ domain-modeling dependencies once through the host's normal skill mechanism or
 by reading their SKILL.md files directly. Keep their instructions authoritative
 instead of copying them here.
 
-Apply these skills to the acceptance decisions in this Spec. Follow
-`docs/agents/domain.md` when resolving their default glossary paths: in this
-repo, `docs/domain-glossary.md` replaces `GLOSSARY.md`, and architecture
-decisions live in `docs/adr/`.
+Apply these skills to the acceptance decisions in this Spec. Where the
+project has `docs/agents/domain.md`, it names the glossary and the
+architecture-decision locations; it overrides the skills' default paths.
 
 ## 1. Destination: name the outcome, find the tracker and choose the ticket
 
@@ -94,14 +109,48 @@ Read the repository instructions and, where present, consult:
 
 - `docs/agents/domain.md`: glossary location and relevant architecture decisions.
 - `docs/test-tags.md`: tag vocabulary and required scenario coverage.
-- `docs/testing/pr-evidence.md`: plan, test and recording contract.
+- `docs/testing/pr-evidence.md`: the evidence a UI test run must leave (plans, recordings, screenshots).
 
 If these project facts are undocumented, discover them from existing issues,
 tests and configuration. Ask only for information you cannot retrieve.
 
-Inspect Playwright configuration, the seed test, fixtures/personas, app address,
-existing Gherkin, tags and any CI scenario parser. A **seed test** initializes
-the app state from which the planner explores. Record actual paths and formats.
+### Choose the route
+
+Detect the kind of app from the repository before asking. Look for:
+
+- **Web signals:** a `playwright.config.*`; `@playwright/test` in a
+  `package.json`; a `package.json` with a web framework (Next.js, Vite, React,
+  Angular, Vue, Svelte, Nuxt, Remix, Astro) and a `dev` or `start` script; a
+  `.csproj` with `Sdk="Microsoft.NET.Sdk.Web"`; an end-to-end test folder such
+  as `e2e/` or `tests/e2e/` holding `*.spec.ts` files. An Electron app tested
+  with Playwright takes the web route.
+- **Desktop signals:** a `clicktest.config`; a `.csproj` with
+  `<OutputType>WinExe</OutputType>`, `<UseWindowsForms>true</UseWindowsForms>`
+  or `<UseWPF>true</UseWPF>`; a UI test project such as `*.ClickTests` or one
+  referencing FlaUI or WinAppDriver; a `click-test` skill installed in the
+  project (such as `.agents/skills/click-test/` or `.claude/skills/click-test/`).
+
+Then decide:
+
+- The user already named the kind of app: use it.
+- Signals of one kind only: use that route.
+- Signals of both kinds: the repository holds more than one app. Ask which app
+  the Spec is about, naming the apps found; recommend one when the Spec names
+  pages and URLs or windows and dialogs.
+- No signals: ask whether the Spec is about a web app or a Windows desktop app,
+  recommending one from the Spec's wording.
+- Neither route fits (a mobile app, a desktop app on another OS): say so.
+  Steps 2 and 3 and the Gherkin save in step 5 still apply; report the
+  environment and the handover request as not covered by this skill.
+
+State the route in one line with its evidence, for example
+`Route: desktop (clicktest.config; src/App/App.csproj is WinExe with UseWindowsForms)`.
+Then read the route file.
+
+### Inspect the test setup
+
+Inspect what the route file's **Inspect** section lists, plus existing Gherkin,
+tags and any CI scenario parser. Record actual paths and formats.
 If criteria and scenarios already pass the checks below, preserve them and
 complete only the requested destination write and missing environment or handover
 information. Reading a complete source Spec does not mean the output has been saved.
@@ -115,13 +164,13 @@ Summarize the story in one sentence. Keep existing criterion IDs; assign `AC1`,
 `AC2`, etc. only where IDs are missing, without collisions or renumbering.
 For each criterion, report OK or a concrete gap:
 
-- Is its outcome observable and verifiable, in the browser or at another test level?
+- Is its outcome observable and verifiable, in the app's UI or at another test level?
 - Are relevant values, limits, roles and conditions explicit?
 - Is it free of unmeasurable words such as "correctly" or "fast"?
 
 Review error handling and forbidden side effects across the criteria as a set.
 Mark checks that do not apply as not applicable. Account for every criterion:
-browser scenario, named lower-level test obligation, or unresolved question.
+UI scenario, named lower-level test obligation, or unresolved question.
 
 A **red card** is an unresolved product decision that affects expected behaviour,
 scope or domain meaning. Use `grill-with-docs` for the questioning rounds and
@@ -148,11 +197,12 @@ time zones, permissions and backend failures where the requirements make them
 relevant. Follow the project's minimum coverage rules. Missing expected
 behaviour becomes a red card, not an invented requirement.
 
-Each browser scenario must:
+Each UI scenario must:
 
-- Describe one behaviour with concrete data and a visible outcome.
-- Use domain actions and outcomes; put locator details in the later test plan.
-- Stand alone with a defined starting state and isolated mutable data.
+- Describe one behaviour with concrete data and an outcome visible in the UI.
+- Use domain actions and outcomes; locators belong in the tests.
+- Stand alone with a defined starting state and isolated mutable data. Its
+  Givens must be reachable from the start state the route file describes.
 - Keep its stable ID and full name. Use `AS-1`, `AS-2`, etc. for new IDs unless
   the project defines another format; never reuse a retired ID.
 - Include a `# Covers: AC1` comment using the actual criterion IDs.
@@ -170,7 +220,7 @@ Example of one scenario, not a complete coverage set:
 Feature: Waitlist promotion
 
   # Covers: AC1
-  @BCPLA-142 @booking @happy
+  @SPEC-142 @booking @happy
   Scenario: AS-1 The first waitlisted member receives the available place
     Given Erik is first on the waitlist for Spin 18:00
     When a place in Spin 18:00 becomes available
@@ -187,26 +237,15 @@ language and syntax, unique IDs/names, criterion references, type tags and requi
 coverage. Reuse an existing read-only parser where available. Do not add a new
 test framework or change CI as part of preparing scenarios.
 
-## 4. Environment: establish planner readiness
+## 4. Environment: establish readiness for the test writer
 
-Report each item as verified, missing or unverified, with its evidence:
-
-- **App:** actual address, how it starts, and whether the feature's screens exist.
-  A configured `webServer` command alone does not prove the feature runs.
-- **Accounts:** test identities/personas for the relevant roles and tenants.
-  Follow existing fixtures. Use saved authentication state only when applicable;
-  keep it out of version control. Parallel tests that mutate shared account state
-  need separate accounts or another established isolation strategy.
-- **Data:** deterministic setup/reset or isolated fixtures, plus cleanup where
-  needed. A shared seed can supply immutable reference data.
-- **Outside services:** existing fakes or controlled mocks for services the team
-  does not own; acceptance tests use these instead of real customer operations.
-- **Seed test:** the real path and the state it establishes for the planner.
+Report each item in the route file's **Environment** section as verified,
+missing or unverified, with its evidence.
 
 Check what is available within the authorized environment. Missing screens,
-fixtures or infrastructure become explicit implementation tasks; preparing the
-Spec does not require building them. After any browser check, read the server
-logs required by the repository and report unexpected errors.
+windows, fixtures or infrastructure become explicit implementation tasks;
+preparing the Spec does not require building them. After any live check of
+the app, follow the route file's **After a live check**.
 
 ## 5. Save the agreed result and hand over
 
@@ -251,48 +290,36 @@ The brief contains:
 3. Gherkin copied exactly from the Spec saved on the destination ticket;
    label unsaved text as a draft.
 4. Coverage mapping, lower-level test obligations, exclusions and open red cards.
-5. Environment evidence, actual seed path and planner blockers.
-6. The discovered CI contract: required tags, exact scenario-title matching,
-   plan references, named steps, and video/trace configuration. Include relevant
-   paths and helper names, such as `recordEvidence`, when the project uses them.
-   If there is no evidence pipeline, say so instead of promising recordings.
+5. Environment evidence, the start state the tests use and blockers for the
+   test writer.
+6. The discovered CI contract: required tags, how a test is matched to its
+   scenario, and the evidence the route file's **CI contract** lists. Include
+   relevant paths and helper names when the project uses them. If there is no
+   evidence pipeline, say so instead of promising evidence.
 
 An unchanged rerun should produce no duplicate sections or unnecessary rewrites.
-Use the brief as a snapshot for the planner; the Spec on the destination ticket
+Use the brief as a snapshot for the test writer; the Spec on the destination ticket
 holds the agreed scenarios. Refresh the snapshot when that Spec changes.
 
-Supply this request with actual paths, names and the CI contract filled in:
-
-```text
-Create a test plan for <destination-id> from <brief-path>, using <seed-path>.
-Recheck the Spec on <destination-ticket-url> and refresh the brief if its
-scenarios changed. Other source tickets are supporting context.
-Plan one test per approved browser scenario. Its title must equal the full
-scenario name, including the ID. Preserve its tags.
-Copy each Given/When/Then/And/But line word for word as a named test step;
-describe executable UI actions underneath it without changing the expectation.
-Use user-facing locators and web-first assertions. Follow the environment and
-CI evidence contract in the brief, including recording and runner requirements.
-Keep tests independent and use the project's fakes or mocks.
-List newly discovered requirement gaps separately for a product decision.
-```
-
-If the destination Spec, running feature or seed is missing, label this request
-for later and state the blocker instead of inserting a guessed path.
+Supply the route file's **Handover request**, with actual paths, names and
+the CI contract filled in. If the destination Spec, the running feature or its
+start state is missing, label the request for later and state the blocker
+instead of inserting a guessed path.
 
 Classify the result:
 
 - **Blocked:** an in-scope product decision or required coverage remains unresolved.
 - **Ready for implementation:** criteria are verifiable, required coverage is
-  present, and every criterion has a test obligation. Planner prerequisites may
+  present, and every criterion has a test obligation. Test-writer prerequisites may
   still be missing. Report draft/publication status separately.
-- **Ready for planner:** the approved Spec is saved on the chosen ticket and
-  ready for implementation, and the running feature, seed, identities and data
-  are verified.
+- **Ready for UI tests:** the approved Spec is saved on the chosen ticket and
+  ready for implementation, and every prerequisite in the route file's
+  **Ready for UI tests** is verified.
 
 End with the outcome, destination title/link and verified save state, readiness,
 the next human-triggered step, and open questions. When implementation tickets
 are missing, name the
-project's ticket-planning step (here `/to-tickets <destination-id>`); otherwise name
-implementation or the planner as readiness allows. Stop there. The later planner
-plan needs review before test generation; repairs must preserve agreed expectations.
+project's ticket-planning step (for example `/to-tickets <destination-id>`);
+otherwise name implementation or the test writer as readiness allows. Stop
+there. Whatever the test writer produces needs review; repairs must preserve
+agreed expectations.

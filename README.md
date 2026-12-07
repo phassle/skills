@@ -12,7 +12,7 @@ By [Per Hassle](https://www.linkedin.com/in/per-hassle-603ab9/). Skills work in 
 | --- | --- | --- |
 | **Skills** | | |
 | [`/tokenomics`](#tokenomics--stop-paying-for-context-you-never-use) | Audits what your setup loads into context against what you actually use, and writes the prompt that trims it | Released |
-| [`/spec-to-scenarios`](#spec-to-scenarios--turn-a-spec-into-tests-a-planner-can-run) | Turns a Spec into agreed Gherkin scenarios and a brief for Playwright's planner | In development |
+| [`/spec-to-scenarios`](#spec-to-scenarios--turn-a-spec-into-ui-tests-an-agent-can-write) | Turns a Spec into agreed Gherkin scenarios and a brief for whoever writes the UI tests: Playwright's planner for a web app, a desktop UI test skill for a Windows app | In development |
 | [`/discover-conventions`](#discover-conventions--agree-on-how-the-codebase-is-written-decision-by-decision) | Finds a codebase's competing patterns and lets you decide which one becomes the rule | In development |
 | **Mods** | | |
 | [`/phassle:implement-spec-board`](#implement-spec-board--watch-implement-spec-work-through-a-spec) | A pane showing the spec, its tickets by state and the dependency graph while `/implement-spec` runs | New |
@@ -58,21 +58,21 @@ Every session loads plugins, skills, agents and MCP schemas before you type anyt
 
 ![The tokenomics report](./docs/tokenomics-report.png)
 
-### `/spec-to-scenarios` — turn a Spec into tests a planner can run
+### `/spec-to-scenarios` — turn a Spec into UI tests an agent can write
 
-A Spec says what a feature should do. Playwright's planner agent needs more than that: observable criteria, concrete examples, and an environment it can actually log into.
+A Spec says what a feature should do. Whoever writes the UI tests needs more than that: observable criteria, concrete examples, and an environment they can actually run. For a web app that is Playwright's planner agent; for a Windows desktop app, a desktop UI test skill (such as a `click-test` skill) or the team's own practice.
 
 `/spec-to-scenarios <ticket>` walks the chain **Ticket → Criteria → Scenarios → Environment** with you, one gap at a time:
 
-1. **Destination** — finds your issue tracker from the repo's setup and confirms which ticket the result is saved on.
+1. **Destination** — finds your issue tracker from the repo's setup and confirms which ticket the result is saved on. Detects whether the app is a web app or a Windows desktop app from the repo (a Playwright config, a `WinExe` project, a `clicktest.config`) and asks only when it can't tell.
 2. **Criteria** — checks each acceptance criterion is observable and unambiguous, and grills you on the gaps in the project's own domain language. Missing behaviour becomes a question, never an invented requirement.
 3. **Scenarios** — writes Gherkin for what isn't covered yet: the normal journey, errors, forbidden changes, boundaries, permissions. Existing scenarios and IDs are kept.
-4. **Environment** — reports app, test accounts, data reset, fakes for outside services and the seed test as verified, missing or unverified, with evidence.
-5. **Hand over** — saves the agreed Gherkin in the Spec on your chosen ticket, proposes `Covers: AS-1, AS-3` lines for the implementation tickets, and writes a planner brief.
+4. **Environment** — reports what the tests need as verified, missing or unverified, with evidence: for a web app the app address, test accounts, data reset, fakes and the seed test; for a desktop app the build and exe, launch arguments and fixture, the readiness check, the desktop session and AutomationIds.
+5. **Hand over** — saves the agreed Gherkin in the Spec on your chosen ticket, proposes `Covers: AS-1, AS-3` lines for the implementation tickets, and writes a brief plus a request worded for the test writer.
 
 ![Gherkin saved in the Spec: each scenario tagged with its ticket and the criteria it covers](./docs/spec-to-scenarios-gherkin.png)
 
-It writes neither test code nor the test plan — that's the planner's job. Manual invocation only (`/spec-to-scenarios` in Claude Code, `$spec-to-scenarios` in Codex). Needs Matt Pocock's `grill-with-docs`, `grilling`, `domain-modeling` and `setup-matt-pocock-skills` installed alongside it; it stops and says so if they're missing.
+It writes neither test code nor a test plan — that's the test writer's job. Manual invocation only (`/spec-to-scenarios` in Claude Code, `$spec-to-scenarios` in Codex). Needs Matt Pocock's `grill-with-docs`, `grilling`, `domain-modeling` and `setup-matt-pocock-skills` installed alongside it; it stops and says so if they're missing.
 
 ### `/discover-conventions` — agree on how the codebase is written, decision by decision
 
