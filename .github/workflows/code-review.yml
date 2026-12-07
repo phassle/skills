@@ -1,0 +1,25 @@
+# Reviews every pull request with multi-code-review (phassle/multi-code-review).
+#
+# Optional secrets in this repo:
+#   LLM_API_KEY       LLM reviewers (code goes to the LLM API)
+#   TYPESAFE_API_KEY  Jev as judge
+# Without them only the deterministic analyzers run and no code leaves the runner.
+name: code-review
+
+on:
+  pull_request:
+
+concurrency:
+  group: code-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    uses: phassle/multi-code-review/.github/workflows/review.yml@main
+    secrets:
+      llm_api_key: ${{ secrets.LLM_API_KEY }}
+      typesafe_api_key: ${{ secrets.TYPESAFE_API_KEY }}
