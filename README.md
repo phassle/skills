@@ -95,7 +95,7 @@ Mods change Claude Code itself: panes and commands beside the chat. They live in
 
 ### implement-spec-board — watch `/implement-spec` work through a spec
 
-`/phassle:implement-spec-board [slug]` shows the spec Matt Pocock's `/implement-spec` is building: a progress bar, the tickets grouped as Building now, Ready to start, Waiting, Needs a person and Done, and the dependency graph by level. It opens by itself when `/implement-spec` starts and refreshes every 3 minutes, or at once with the refresh button.
+`/phassle:implement-spec-board [slug]` shows the spec Matt Pocock's `/implement-spec` is building: a progress bar, the tickets grouped as Building now, Ready to start, Not started: waiting, Needs a person, Needs triage and Done, and the dependency graph by level. It reads the local markdown issue tracker (`docs/<slug>/spec.md` or `.scratch/<slug>/`). It opens by itself when `/implement-spec` starts and refreshes every 3 minutes, or at once with the refresh button or `r`.
 
 ![implement-spec-board: the pane beside the chat while /implement-spec works through a spec](./docs/phassle-implement-spec-board.svg)
 
@@ -109,5 +109,5 @@ Mods change Claude Code itself: panes and commands beside the chat. They live in
 
 ## More
 
-- **[multi-code-review](https://github.com/phassle/multi-code-review)** — containerised review across security, architecture, testing and more behind an MCP server; the skill triages findings and records team decisions. Installed from its own repo.
+- **[multi-code-review](https://github.com/phassle/multi-code-review)** — containerised review across security, architecture, testing and more behind an MCP server; the skill triages findings and records team decisions. Installed from its own repo. It also reviews every pull request to this repo ([`.github/workflows/code-review.yml`](./.github/workflows/code-review.yml)).
 - **Deprecated:** the `dynamic-*` skills are no longer maintained; use Matt Pocock's [`implement-spec`](https://github.com/mattpocock/skills) instead. They stay in [`skills/deprecated/`](./skills/deprecated/README.md).
