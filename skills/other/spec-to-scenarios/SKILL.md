@@ -9,8 +9,8 @@ metadata:
 # Spec to scenarios
 
 The outcome is agreed Gherkin saved in the Spec on the ticket the user designates,
-with a brief as a handover copy for whoever writes the UI tests. Work only on the gaps, using Matt
-Pocock's skills for questioning and domain modeling.
+with a brief as a handover copy for whoever writes the UI tests. Work only on
+the gaps, using Matt Pocock's skills for questioning and domain modeling.
 
 Input: a destination-ticket identifier or URL, with requirements from that
 ticket, another source ticket, or pasted text. A source ticket provides context;
@@ -21,9 +21,9 @@ Use the user's language for the conversation and the project's language for scen
 
 The chain is **Ticket → Criteria → Scenarios → Environment**. A Spec holds
 requirements; implementation tickets identify which scenarios they make pass.
-The **test writer** later explores the running feature and writes one UI test
-per scenario: Playwright's planner for a web app, a desktop UI test skill or
-practice for a Windows desktop app. This skill prepares that handover; it
+The **test writer** later explores the running feature and plans or writes one
+UI test per scenario: Playwright's planner for a web app, a desktop UI test
+skill or practice for a Windows desktop app. This skill prepares that handover; it
 writes neither test code nor a test plan.
 
 ## Routes
@@ -122,12 +122,13 @@ Detect the kind of app from the repository before asking. Look for:
   `package.json`; a `package.json` with a web framework (Next.js, Vite, React,
   Angular, Vue, Svelte, Nuxt, Remix, Astro) and a `dev` or `start` script; a
   `.csproj` with `Sdk="Microsoft.NET.Sdk.Web"`; an end-to-end test folder such
-  as `e2e/` or `tests/e2e/` holding `*.spec.ts` files.
+  as `e2e/` or `tests/e2e/` holding `*.spec.ts` files. An Electron app tested
+  with Playwright takes the web route.
 - **Desktop signals:** a `clicktest.config`; a `.csproj` with
   `<OutputType>WinExe</OutputType>`, `<UseWindowsForms>true</UseWindowsForms>`
   or `<UseWPF>true</UseWPF>`; a UI test project such as `*.ClickTests` or one
   referencing FlaUI or WinAppDriver; a `click-test` skill installed in the
-  project or the host's skill catalog.
+  project (such as `.agents/skills/click-test/` or `.claude/skills/click-test/`).
 
 Then decide:
 
@@ -138,6 +139,9 @@ Then decide:
   pages and URLs or windows and dialogs.
 - No signals: ask whether the Spec is about a web app or a Windows desktop app,
   recommending one from the Spec's wording.
+- Neither route fits (a mobile app, a desktop app on another OS): say so.
+  Steps 2 and 3 and the Gherkin save in step 5 still apply; report the
+  environment and the handover request as not covered by this skill.
 
 State the route in one line with its evidence, for example
 `Route: desktop (clicktest.config; src/App/App.csproj is WinExe with UseWindowsForms)`.

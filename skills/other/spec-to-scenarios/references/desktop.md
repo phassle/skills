@@ -51,7 +51,8 @@ Step 4. Report each item as verified, missing or unverified, with its evidence:
   does not own.
 - **Readiness:** whether the machine that runs the tests can run them at all.
   Run the project's readiness check if it has one (such as `./clicktest check`),
-  read-only, and record its result. Without one, record the facts it would
+  read-only, against that machine (local or a remote target), and record its
+  result. Without one, record the facts it would
   check: Windows, a logged-in and unlocked desktop session (UI tests cannot run
   in a service or SSH session without a desktop), screen resolution and scaling,
   and whether another run may be using the same desktop.
@@ -79,8 +80,10 @@ fixture the tests use.
 
 ## Handover request
 
-Step 5. Fill in actual paths, names and the CI contract. Where the project has
-no test-writing guide, drop that clause and keep the rest:
+Step 5. Fill in actual paths, names and the CI contract. Where the project
+lacks a convention the request names (a test-writing guide, a readiness check,
+page objects), drop that clause or point to the brief's section on it, and
+keep the rest:
 
 ```text
 Write the desktop UI tests for <destination-id> from <brief-path>, following
@@ -109,6 +112,7 @@ List newly discovered requirement gaps separately for a product decision.
 ## Ready for UI tests
 
 Step 5's classification. The app builds and shows the feature's windows, the
-start state (launch arguments and fixture) works, and the readiness check
-passes on the machine that will run the tests. Missing AutomationIds do not
+start state (launch arguments and fixture) works, and the machine that will
+run the tests is ready: its readiness check passes or, without one, the facts
+under **Readiness** above are verified. Missing AutomationIds do not
 block: the test writer adds them in the app's source.
