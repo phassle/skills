@@ -1,5 +1,5 @@
 interface:
   display_name: "Spec to Scenarios"
-  short_description: "Prepare acceptance scenarios and planner briefs"
+  short_description: "Prepare acceptance scenarios and UI test briefs, web or desktop"
 policy:
   allow_implicit_invocation: false

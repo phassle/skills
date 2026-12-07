@@ -1,9 +1,9 @@
 ---
 name: spec-to-scenarios
-description: "Prepare acceptance scenarios and save the Gherkin in the Spec on the user's chosen ticket, with a planner brief."
+description: "Prepare acceptance scenarios for a web or Windows desktop app and save the Gherkin in the Spec on the user's chosen ticket, with a brief for whoever writes the UI tests."
 disable-model-invocation: true
 metadata:
-  version: 0.1.0
+  version: 0.2.0
 ---
 
 # Spec to scenarios
