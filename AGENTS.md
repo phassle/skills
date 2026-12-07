@@ -52,7 +52,7 @@ Before pushing, check that every relative link and image in the READMEs resolves
 for f in README.md mods/README.md skills/*/README.md; do d=$(dirname "$f"); grep -oE '\]\(\.{1,2}/[^)#]+' "$f" | sed 's/^](//' | while read -r p; do [ -e "$d/$p" ] || echo "BROKEN $f -> $p"; done; done
 ```
 
-No CI, no linters configured. `claude plugin validate .` is the only automated gate for skills; mods add `claude plugin validate mods` and `claude plugin test mods`.
+One CI job: `.github/workflows/code-review.yml` runs [multi-code-review](https://github.com/phassle/multi-code-review) on every PR (analyzers, LLM reviewers, Jev; secrets `LLM_API_KEY`, `TYPESAFE_API_KEY`). A P1 finding fails the check. No linters configured. It does not run `claude plugin validate`: that stays a manual gate for skills; mods add `claude plugin validate mods` and `claude plugin test mods`.
 
 Mods rules: one plugin may hook an event once without a matcher, so `session.start` lives in `mods/hooks/register.tsx` and calls each mod's `start`. `$` is spelled `$.noun.method(...)` at the call site or passed to a top-level function. A command file in `mods/commands/` gives the `phassle:` prefix; its `command.run` hook matches `{ command: 'phassle:<name>' }`. Never commit work-specific content (employer code, paths, ticket text): the repo is public.
 
@@ -103,6 +103,7 @@ Reference code by symbol name (`collect-usage.sh`, `buildPrompt`, `agent_log.py`
 - `docs/tokenomics-report.png` — screenshot used in README.
 - `docs/tokenomics-rationale.md` → symlink to the skill's `RATIONALE.md` — never replace it with a copy.
 - No `CLAUDE.md` anywhere in the repo, on purpose: Claude Code (v2.1.277+) reads `AGENTS.md` directly when no `CLAUDE.md` exists, and adding one would stop it loading this file.
+- `.github/workflows/code-review.yml` — PR review: calls multi-code-review's reusable `review.yml@main`.
 - `.claude-plugin/plugin.json` — released skill set (`skills`) + `version`. Release gate.
 - `.claude-plugin/marketplace.json` — marketplace manifest, `name: "phassle"`.
 - `mods/` — the `phassle` plugin (Claude Code mods); `mods/README.md` for layout and how to add a mod.
@@ -157,7 +158,7 @@ A difference means the installed copy probably won — it usually carries a safe
 
 - Both `skills/other/` bundles are on `main`, so skills.sh users are already offered them under **Phassle In Development** — the "hold them back" question is closed by fact. Open instead: they ship at 0.1.x/0.2.x with contracts that still move, and nothing marks them as unstable in the picker, where `description` is the entire shop window. Say "staged, contracts may change" in each `description`, or accept that committing is release and stop treating `other/` as staging?
 - Installed copies of the `dynamic-*` bundles drift from this repo by design (see Installed-copy drift). The `diff -rq` check is a habit, not a gate — worth enforcing somehow?
-- No `.github/`, but PRs are not ungated: GitHub's Copilot reviewer runs on every PR and, across #10 and #11, found two real defects in `collect-usage.sh` that local checks missed. It also fails on its own infrastructure (a CAPI connect timeout failed #10's check with nothing to fix, and its runs can't be retried). So the working gate is Copilot review + `claude plugin validate .` by hand. Leave it there, or encode the repeatable parts — validate, `skills --list`, `bash -n` on the scripts — as a workflow so they don't depend on someone remembering?
+- PRs are gated by multi-code-review (`.github/workflows/code-review.yml`) and GitHub's Copilot reviewer. Copilot found two real defects in `collect-usage.sh` across #10 and #11 that local checks missed, but fails on its own infrastructure (a CAPI connect timeout failed #10's check with nothing to fix; its runs can't be retried). `claude plugin validate .` is still by hand. Add the repeatable parts — validate, `skills --list`, `bash -n` on the scripts — as a second workflow job so they don't depend on someone remembering?
 - `/tokenomics` has never been run end to end. `/context` and `/usage` are interactive-only, so every fix through 1.4.1 is verified by fixture and unit test, not by a live audit — including the saturation branch, which is the one carrying the headline number. What's the release rule: does a skill version ship without one live run?
 - Testing an install in-place (`npx skills@latest add .`) drops `skills-lock.json` and `.claude/` into the working tree, and neither is ignored — `.gitignore` covers `.agents/` only. Ignore both, or keep them visible so a stray install-for-testing can't be committed silently?
 - `skills/engineering/` is still empty; its first entry triggers the "create the category heading" step in workflow 2.
