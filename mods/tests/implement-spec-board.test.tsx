@@ -117,3 +117,118 @@ test('the empty board still has the refresh button', async ($, on) => {
   expect(await ui.find({ type: 'Button', key: 'refresh' })).toBeTruthy()
   await ui.unmount()
 })
+
+const issue = (number: number, title: string, more: Record<string, unknown> = {}) => ({
+  number,
+  title,
+  state: 'OPEN',
+  stateReason: null,
+  body: '',
+  labels: { nodes: [{ name: 'ready-for-agent' }, { name: 'ticket' }] },
+  blockedBy: { nodes: [] },
+  closedByPullRequestsReferences: { nodes: [] },
+  ...more,
+})
+const by = (...deps: [number, string][]) => ({ nodes: deps.map(([number, state]) => ({ number, state })) })
+const pull = (number: number, rollup: string) => ({
+  nodes: [{ number, state: 'OPEN', isDraft: false, statusCheckRollup: { state: rollup } }],
+})
+const ran = (stdout: string, exitCode = 0, stderr = '') => ({
+  value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false },
+})
+
+test('the configured GitHub tracker gives sub-issues, pull requests and branches', async ($, on) => {
+  FILES = {
+    '/w/docs/agents/issue-tracker.md': '# Issue tracker: GitHub\n\nUse the `gh` CLI.\n',
+    '/w/.scratch/old/issues/01-a.md': '# 01: A leftover local ticket\n\n**Status:** ready-for-agent\n',
+  }
+  const calls: string[] = []
+  let isDown = false
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('fs.list', (_, e) => ({ value: listing((e as { path: string }).path) }))
+  on('fs.read', (_, e) => {
+    const text = FILES[(e as { path: string }).path]
+    if (text === undefined) throw new Error('ENOENT')
+    return { value: text }
+  })
+  on('process.run', (_, e) => {
+    const args = e.argv.join(' ')
+    if (e.argv[0] === 'git') return ran('main\n12-second\norigin/11-first\n')
+    calls.push(args)
+    if (isDown) return ran('', 1, 'error connecting to api.github.com\n')
+    if (args.includes('subIssuesSummary'))
+      return ran(
+        JSON.stringify({
+          data: {
+            repository: {
+              issues: {
+                nodes: [
+                  { number: 40, subIssuesSummary: { total: 2 } },
+                  { number: 12, subIssuesSummary: { total: 0 } },
+                  { number: 10, subIssuesSummary: { total: 7 } },
+                ],
+              },
+            },
+          },
+        }),
+      )
+    return ran(
+      JSON.stringify({
+        data: {
+          repository: {
+            issue: {
+              number: 10,
+              title: 'Spec: a feature',
+              state: 'OPEN',
+              labels: { nodes: [] },
+              subIssues: {
+                nodes: [
+                  issue(11, 'First', { state: 'CLOSED', stateReason: 'COMPLETED' }),
+                  issue(12, 'Second', { blockedBy: by([11, 'CLOSED']) }),
+                  issue(13, 'Third', {
+                    blockedBy: by([11, 'CLOSED']),
+                    closedByPullRequestsReferences: pull(21, 'PENDING'),
+                  }),
+                  issue(14, 'Fourth', { body: 'Blocked by: #11' }),
+                  issue(15, 'Fifth', { blockedBy: by([12, 'OPEN'], [11, 'CLOSED'], [99, 'OPEN']) }),
+                  issue(16, 'Sixth', { labels: { nodes: [{ name: 'ready-for-human' }] } }),
+                  issue(17, 'Seventh', { state: 'CLOSED', stateReason: 'NOT_PLANNED' }),
+                ],
+              },
+            },
+          },
+        },
+      }),
+    )
+  })
+
+  await $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: true })
+  expect(calls.length).toBe(0) // GitHub is not asked before the board is used
+
+  await $.command.run({
+    command: 'phassle:implement-spec-board',
+    args: 'GitHub issue #10 and all its children',
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: false, columns: 120 },
+  })
+  expect(calls[1]).toContain('number=10')
+  const ui = await $.ui.mount(PANE_PROPS)
+  const text = async (pattern: RegExp) => (await ui.find({ type: 'Text', text: pattern }))?.text
+  expect(await text(/^Spec: a feature$/)).toBe('Spec: a feature')
+  expect(await text(/^✓ 11/)).toBe('✓ 11 First')
+  expect(await text(/^◐ 12 Second/)).toContain('branch 12-second')
+  expect(await text(/^◐ 13 Third/)).toContain('PR #21, checks running')
+  expect(await text(/^○ 14/)).toContain('Fourth')
+  expect(await text(/^· 15/)).toContain('waits for 12, 99')
+  expect(await text(/^◆ 16/)).toContain('ready-for-human')
+  expect(await text(/^– 17/)).toContain('Seventh')
+  expect(await ui.find({ type: 'Button', key: 'feature-#40' })).toBeTruthy()
+  expect(await text(/leftover/)).toBeFalsy()
+
+  isDown = true
+  await ui.press({ key: 'refresh' })
+  expect(await text(/error connecting/)).toBe('error connecting to api.github.com')
+  expect(await text(/^◐ 12 Second/)).toContain('branch 12-second')
+  await ui.unmount()
+})
