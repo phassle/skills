@@ -95,7 +95,7 @@ Mods change Claude Code itself: panes and commands beside the chat. They live in
 
 ### implement-spec-board — watch `/implement-spec` work through a spec
 
-`/phassle:implement-spec-board [slug]` shows the spec Matt Pocock's `/implement-spec` is building: a progress bar, the tickets grouped as Building now, Ready to start, Not started: waiting, Needs a person, Needs triage and Done, and the dependency graph by level. It reads the local markdown issue tracker (`docs/<slug>/spec.md` or `.scratch/<slug>/`). It opens by itself when `/implement-spec` starts and refreshes every 3 minutes, or at once with the refresh button or `r`.
+`/phassle:implement-spec-board [slug or #issue]` shows the spec Matt Pocock's `/implement-spec` is building: a progress bar, the tickets grouped as Building now, Ready to start, Not started: waiting, Needs a person, Needs triage and Done, and the dependency graph by level. It reads the issue tracker configured in `docs/agents/issue-tracker.md`: GitHub issues through `gh`, or local markdown (`docs/<slug>/spec.md` or `.scratch/<slug>/`). It opens by itself when `/implement-spec` starts and refreshes every 3 minutes, or at once with the refresh button or `r`.
 
 ![implement-spec-board: the pane beside the chat while /implement-spec works through a spec](./docs/phassle-implement-spec-board.svg)
 

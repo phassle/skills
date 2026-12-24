@@ -22,6 +22,8 @@ export type Ticket = {
   rawStatus: string
   progress?: string
   blockedBy: string[]
+  /** The dependencies that are not finished yet. */
+  waitsFor?: string[]
   state: TicketState
   level: number
 }
