@@ -14,7 +14,7 @@ Answer `y` to add the marketplace, then pick the user scope so the mods load in 
 
 ## Mods
 
-### `/phassle:implement-spec-board [slug]`
+### `/phassle:implement-spec-board [slug or #issue]`
 
 A pane for Matt Pocock's `/implement-spec`: the spec, its tickets grouped as Building now, Ready to start, Not started: waiting, Needs a person, Needs triage and Done, and the dependency graph. It opens by itself when `/implement-spec` starts. It uses the issue tracker configured in `docs/agents/issue-tracker.md`:
 
