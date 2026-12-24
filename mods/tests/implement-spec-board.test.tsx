@@ -232,3 +232,25 @@ test('the configured GitHub tracker gives sub-issues, pull requests and branches
   expect(await text(/^◐ 12 Second/)).toContain('branch 12-second')
   await ui.unmount()
 })
+
+test('a tracker the board cannot read is named, not replaced by local files', async ($, on) => {
+  FILES = {
+    '/w/docs/agents/issue-tracker.md': '# Issue tracker: GitLab\n',
+    '/w/.scratch/old/issues/01-a.md': '# 01: A leftover local ticket\n\n**Status:** ready-for-agent\n',
+  }
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('fs.list', (_, e) => ({ value: listing((e as { path: string }).path) }))
+  on('fs.read', (_, e) => {
+    const text = FILES[(e as { path: string }).path]
+    if (text === undefined) throw new Error('ENOENT')
+    return { value: text }
+  })
+  await $.session.start({ cwd: '/w', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE_PROPS)
+  expect((await ui.find({ type: 'Text', text: /not supported/ }))?.text).toBe(
+    'Issue tracker "GitLab" is not supported yet.',
+  )
+  expect(await ui.find({ type: 'Text', text: /leftover/ })).toBeFalsy()
+  await ui.unmount()
+})
