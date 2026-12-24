@@ -3,7 +3,9 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Board, Ticket, TicketState } from '../types'
 
-// Reads the "Local Markdown" issue tracker used with Matt Pocock's skills:
+// Reads the issue tracker named in docs/agents/issue-tracker.md, which Matt Pocock's
+// setup skill writes. GitHub: a spec issue and its sub-issues, through `gh`.
+// "Local Markdown", also used when nothing is configured:
 //   spec:    docs/<slug>/spec.md
 //   tickets: .scratch/<slug>/issues/NN-<slug>.md   (**Status:** / **Blocked by:** lines)
 //   live:    any .scratch/<slug>/*.md with a "| NN | state | ... |" progress table
@@ -42,10 +44,10 @@ async function tryRead($: EngineInterface, p: string) {
   }
 }
 
-/** The folder holding `.scratch`: the cwd, a child of it (e.g. Code/), or a parent. */
-async function findRoot($: EngineInterface, cwd: string): Promise<string | null> {
-  const has = async (dir: string) =>
-    (await tryList($, dir))?.some(e => e.name === '.scratch' && e.kind === 'dir') ?? false
+type Has = (dir: string) => Promise<boolean>
+
+/** The first folder that passes: the cwd, a child of it (e.g. Code/), or a parent. */
+async function findUp($: EngineInterface, cwd: string, has: Has): Promise<string | null> {
   if (await has(cwd)) return cwd
   for (const e of (await tryList($, cwd)) ?? []) {
     if (e.kind === 'dir' && !e.name.startsWith('.') && (await has(join(cwd, e.name))))
@@ -57,6 +59,17 @@ async function findRoot($: EngineInterface, cwd: string): Promise<string | null>
     if (await has(dir)) return dir
   }
   return null
+}
+
+type Tracker = { kind: 'local' | 'github' | 'other'; name: string; root: string }
+
+/** The configured tracker, from the "# Issue tracker: <name>" heading. */
+async function findTracker($: EngineInterface, cwd: string): Promise<Tracker> {
+  const file = (dir: string) => tryRead($, join(dir, 'docs/agents/issue-tracker.md'))
+  const root = await findUp($, cwd, async dir => (await file(dir)) !== null)
+  const name = (root && (await file(root))?.match(/^#\s*Issue tracker:\s*(.+)$/im)?.[1]?.trim()) || ''
+  const kind = !name || /^local\b/i.test(name) ? 'local' : /^github\b/i.test(name) ? 'github' : 'other'
+  return { kind, name, root: root ?? cwd }
 }
 
 /** Features with an issues folder, newest activity first. */
@@ -85,7 +98,7 @@ function parseTicket(file: string, text: string) {
   const blockedLine = field(text, 'Blocked by') ?? ''
   const blockedBy = /^(none|-|—|n\/a)?$/i.test(blockedLine.trim())
     ? []
-    : [...blockedLine.replace(/\([^)]*\)/g, '').matchAll(/\b(\d{1,3})\b/g)].map(m => pad(m[1] ?? ''))
+    : [...blockedLine.replace(/\([^)]*\)/g, '').matchAll(/\b(\d+)\b/g)].map(m => pad(m[1] ?? ''))
   return { num, title, rawStatus, blockedBy }
 }
 
@@ -116,8 +129,49 @@ function classify(raw: string, progress: string | undefined): TicketState | null
   return null // ready or blocked, decided by its dependencies
 }
 
-async function load($: EngineInterface, cwd: string, want: string | null): Promise<Board | null> {
-  const root = await findRoot($, cwd)
+type Parsed = Pick<Ticket, 'num' | 'title' | 'rawStatus' | 'blockedBy' | 'progress'> & {
+  /** null: ready or blocked, decided by its dependencies */
+  fixed: TicketState | null
+}
+
+/** Adds what the dependencies decide: ready or blocked, what it waits for, graph level. */
+function resolve(parsed: Parsed[], openElsewhere: ReadonlySet<string> = new Set()): Ticket[] {
+  const byNum = new Map(parsed.map(p => [p.num, p]))
+  // A dependency that is not on the board (moved away or finished long ago) counts
+  // as met, unless the tracker says it is still open.
+  const isMet = (n: string) => {
+    const d = byNum.get(n)
+    return d ? d.fixed === 'done' || d.fixed === 'wontfix' : !openElsewhere.has(n)
+  }
+
+  const levels = new Map<string, number>()
+  const levelOf = (n: string, seen: Set<string>): number => {
+    if (levels.has(n)) return levels.get(n)!
+    if (seen.has(n) || !byNum.has(n)) return -1
+    seen.add(n)
+    const deps = byNum.get(n)!.blockedBy.filter(d => byNum.has(d))
+    const lvl = deps.length ? 1 + Math.max(...deps.map(d => levelOf(d, seen))) : 0
+    levels.set(n, lvl)
+    return lvl
+  }
+
+  return parsed.map(({ fixed, ...p }) => {
+    const waitsFor = p.blockedBy.filter(d => !isMet(d))
+    return {
+      ...p,
+      waitsFor,
+      state: fixed ?? (waitsFor.length ? 'blocked' : 'ready'),
+      level: Math.max(0, levelOf(p.num, new Set())),
+    }
+  })
+}
+
+async function loadLocal($: EngineInterface, cwd: string, want: string | null): Promise<Board | null> {
+  const root = await findUp(
+    $,
+    cwd,
+    async dir => (await tryList($, dir))?.some(e => e.name === '.scratch' && e.kind === 'dir') ?? false,
+  )
   if (!root) return null
   const features = await findFeatures($, root)
   if (features.length === 0) return null
@@ -132,39 +186,19 @@ async function load($: EngineInterface, cwd: string, want: string | null): Promi
     }
   }
 
-  const parsed: ReturnType<typeof parseTicket>[] = []
+  const parsed: Parsed[] = []
   const files = ((await tryList($, join(dir, 'issues'))) ?? [])
     .filter(e => e.kind === 'file' && /^\d+.*\.md$/.test(e.name))
     .map(e => e.name)
     .sort()
   for (const f of files) {
     const t = await tryRead($, join(dir, 'issues', f))
-    if (t) parsed.push(parseTicket(f, t))
+    if (!t) continue
+    const ticket = parseTicket(f, t)
+    const live = progress.get(ticket.num)
+    parsed.push({ ...ticket, progress: live, fixed: classify(ticket.rawStatus, live) })
   }
-
-  const byNum = new Map(parsed.map(p => [p.num, p]))
-  const fixed = new Map<string, TicketState | null>()
-  for (const p of parsed) fixed.set(p.num, classify(p.rawStatus, progress.get(p.num)))
-  // A dependency that has no file here (moved away or finished long ago) counts as met.
-  const isMet = (n: string) => !byNum.has(n) || fixed.get(n) === 'done' || fixed.get(n) === 'wontfix'
-
-  const levels = new Map<string, number>()
-  const levelOf = (n: string, seen: Set<string>): number => {
-    if (levels.has(n)) return levels.get(n)!
-    if (seen.has(n) || !byNum.has(n)) return -1
-    seen.add(n)
-    const deps = byNum.get(n)!.blockedBy.filter(d => byNum.has(d))
-    const lvl = deps.length ? 1 + Math.max(...deps.map(d => levelOf(d, seen))) : 0
-    levels.set(n, lvl)
-    return lvl
-  }
-
-  const tickets: Ticket[] = parsed.map(p => ({
-    ...p,
-    progress: progress.get(p.num),
-    state: fixed.get(p.num) ?? (p.blockedBy.every(isMet) ? 'ready' : 'blocked'),
-    level: Math.max(0, levelOf(p.num, new Set())),
-  }))
+  const tickets = resolve(parsed)
 
   // docs/<slug>/spec.md where a project keeps specs as docs; Matt Pocock's
   // default Local Markdown tracker keeps it at .scratch/<slug>/spec.md.
@@ -179,6 +213,127 @@ async function load($: EngineInterface, cwd: string, want: string | null): Promi
     tickets,
     features,
     loadedAt: Date.now(),
+  }
+}
+
+type Nodes<T> = { nodes: T[] }
+type GhIssue = {
+  number: number
+  title: string
+  state: 'OPEN' | 'CLOSED'
+  stateReason: string | null
+  body: string
+  labels: Nodes<{ name: string }>
+  blockedBy: Nodes<{ number: number; state: 'OPEN' | 'CLOSED' }>
+  closedByPullRequestsReferences: Nodes<{
+    number: number
+    state: string
+    isDraft: boolean
+    statusCheckRollup: { state: string } | null
+  }>
+}
+type GhSpec = Pick<GhIssue, 'number' | 'title' | 'state' | 'labels'> & { subIssues: Nodes<GhIssue> }
+
+const SPECS_QUERY = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){
+  issues(first:100,states:OPEN,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number subIssuesSummary{total}}}}}`
+const SPEC_QUERY = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){
+  issue(number:$number){number title state labels(first:20){nodes{name}}
+    subIssues(first:100){nodes{number title state stateReason body labels(first:20){nodes{name}}
+      blockedBy(first:50){nodes{number state}}
+      closedByPullRequestsReferences(first:5,includeClosedPrs:false){nodes{number state isDraft statusCheckRollup{state}}}}}}}}`
+
+async function graphql<T>($: EngineInterface, root: string, query: string, args: string[] = []): Promise<T> {
+  // gh fills {owner} and {repo} from the clone it runs in.
+  const argv = ['gh', 'api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', ...args, '-f', `query=${query}`]
+  const r = await $.process.run(argv, { cwd: root, timeoutMs: 20000 })
+  if (r.exitCode !== 0) throw new Error(r.stderr.trim().split('\n')[0] || `gh exited with ${r.exitCode}`)
+  return (JSON.parse(r.stdout) as { data: { repository: T } }).data.repository
+}
+
+/** Issue numbers with a branch named `<number>-<slug>`, local (also in a worktree) or fetched. */
+async function branchedIssues($: EngineInterface, root: string) {
+  const refs = ['refs/heads', 'refs/remotes']
+  const r = await $.process
+    .run(['git', '-C', root, 'for-each-ref', '--format=%(refname:short)', ...refs], { timeoutMs: 15000 })
+    .catch(() => null)
+  const out = new Map<string, string>()
+  for (const line of r?.exitCode === 0 ? r.stdout.split('\n') : []) {
+    const branch = line.slice(line.lastIndexOf('/') + 1)
+    const n = branch.match(/^(\d+)-/)?.[1]
+    if (n) out.set(pad(n), branch)
+  }
+  return out
+}
+
+const CHECKS: Record<string, string> = {
+  SUCCESS: 'checks passed',
+  FAILURE: 'checks failed',
+  ERROR: 'checks failed',
+  PENDING: 'checks running',
+  EXPECTED: 'checks running',
+}
+
+function fromIssue(i: GhIssue, branches: Map<string, string>): Parsed {
+  const num = pad(String(i.number))
+  const triage = i.labels.nodes.map(l => l.name).find(l => LABEL(l) !== undefined) ?? ''
+  const ticket = parseTicket(`${num}.md`, i.body)
+  const native = i.blockedBy.nodes.map(d => pad(String(d.number)))
+  const blockedBy = native.length ? native : ticket.blockedBy // the documented fallback line
+  const base = { num, title: i.title, rawStatus: triage, blockedBy }
+  if (i.state === 'CLOSED')
+    return { ...base, fixed: i.stateReason === 'NOT_PLANNED' || i.stateReason === 'DUPLICATE' ? 'wontfix' : 'done' }
+  const label = LABEL(triage)
+  if (label) return { ...base, fixed: label }
+
+  const pr = i.closedByPullRequestsReferences.nodes.find(p => p.state === 'OPEN')
+  const branch = branches.get(num)
+  const checks = pr?.statusCheckRollup && CHECKS[pr.statusCheckRollup.state]
+  const progress = pr
+    ? [`${pr.isDraft ? 'draft ' : ''}PR #${pr.number}`, checks].filter(Boolean).join(', ')
+    : branch && `branch ${branch}`
+  return { ...base, progress, fixed: progress ? 'active' : null }
+}
+
+const emptyBoard = (root: string, error?: string): Board => ({
+  slug: '',
+  root,
+  hasSpec: false,
+  specTitle: 'No spec',
+  specStatus: '',
+  tickets: [],
+  features: [],
+  loadedAt: Date.now(),
+  error,
+})
+
+async function loadGitHub($: EngineInterface, root: string, want: string | null): Promise<Board> {
+  const empty = emptyBoard(root)
+  try {
+    const { issues } = await graphql<{
+      issues: Nodes<{ number: number; subIssuesSummary: { total: number } }>
+    }>($, root, SPECS_QUERY)
+    const features = issues.nodes.filter(i => i.subIssuesSummary.total > 0).map(i => `#${i.number}`)
+    const slug = want && /^#\d+$/.test(want) ? want : features[0]
+    if (!slug) return { ...empty, error: 'No open issue has sub-issues.' }
+
+    const { issue } = await graphql<{ issue: GhSpec }>($, root, SPEC_QUERY, ['-F', `number=${slug.slice(1)}`])
+    const branches = await branchedIssues($, root)
+    const children = issue.subIssues.nodes
+    const openElsewhere = children.flatMap(c =>
+      c.blockedBy.nodes.filter(d => d.state === 'OPEN').map(d => pad(String(d.number))),
+    )
+    return {
+      ...empty,
+      slug,
+      hasSpec: true,
+      specTitle: issue.title,
+      specStatus: issue.state.toLowerCase(),
+      tickets: resolve(children.map(c => fromIssue(c, branches)), new Set(openElsewhere)),
+      features: features.includes(slug) ? features : [slug, ...features],
+      error: children.length ? undefined : `${slug} has no sub-issues.`,
+    }
+  } catch (err) {
+    return { ...empty, error: err instanceof Error ? err.message : String(err) }
   }
 }
 
@@ -206,6 +361,8 @@ const cut = (s: string, n: number) => (n <= 1 ? '' : s.length > n ? s.slice(0, n
 function slugFrom(text: string, features: string[] | undefined): string | null {
   const m = text.match(/(?:docs|\.scratch)\/([^/\s]+)\//)
   if (m?.[1]) return m[1]
+  const issue = text.match(/#(\d+)\b|\/issues\/(\d+)\b|^\s*(\d+)\s*$/)
+  if (issue) return `#${issue[1] ?? issue[2] ?? issue[3]}`
   const word = text.trim().split(/\s+/)[0]
   if (word && (!features || features.includes(word))) return word
   return null
@@ -215,15 +372,32 @@ let cwd = '.'
 
 async function refresh($: EngineInterface) {
   const want = await read($, selected)
-  const loaded = await load($, cwd, want)
-  await update($, board, () => loaded)
+  const tracker = await findTracker($, cwd)
+  const loaded =
+    tracker.kind === 'github'
+      ? await loadGitHub($, tracker.root, want)
+      : tracker.kind === 'local'
+        ? await loadLocal($, cwd, want)
+        : emptyBoard(tracker.root, `Issue tracker "${tracker.name}" is not supported yet.`)
+  await update($, board, last =>
+    // A failed reload keeps the last tickets on screen, beside the error.
+    loaded?.error && last?.tickets.length && (!want || last.slug === want) ? { ...last, error: loaded.error } : loaded,
+  )
   await update($, countdown, () => POLL_SECONDS)
+}
+
+/** GitHub is only asked once the board has been opened, not in every session. */
+async function refreshIfUsed($: EngineInterface) {
+  const isGitHub = (await findTracker($, cwd)).kind === 'github'
+  if (!isGitHub) return refresh($)
+  await update($, countdown, () => POLL_SECONDS) // now, so a slow gh is not asked again every tick
+  if (await read($, board)) void refresh($) // not awaited: never holds up session start
 }
 
 /** Once a second: count down, and reload when it reaches zero. */
 async function tick($: EngineInterface) {
   const left = (await read($, countdown)) - 1
-  if (left <= 0) await refresh($)
+  if (left <= 0) await refreshIfUsed($)
   else await update($, countdown, () => left)
 }
 
@@ -236,7 +410,7 @@ async function show($: EngineInterface, slug: string | null) {
 /** Called from the plugin's one session.start hook. */
 export async function start($: EngineInterface, sessionCwd: string) {
   cwd = sessionCwd
-  await refresh($)
+  await refreshIfUsed($)
   $.clock.every(1000, () => void tick($))
 }
 
@@ -286,11 +460,6 @@ export const register: Register = on => {
     const done = count('done') + count('wontfix')
     const maxLevel = Math.max(0, ...b.tickets.map(t => t.level))
     const levels = Array.from({ length: maxLevel + 1 }, (_, i) => b.tickets.filter(t => t.level === i))
-    const byNum = new Map(b.tickets.map(t => [t.num, t]))
-    const isMet = (n: string) => {
-      const d = byNum.get(n)
-      return !d || d.state === 'done' || d.state === 'wontfix'
-    }
     const at = new Date(b.loadedAt)
     const hhmm = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`
 
@@ -321,6 +490,7 @@ export const register: Register = on => {
         <Text dimColor>
           {cut(`${b.slug} · spec ${b.specStatus || '—'} · ${total} tickets`, width)}
         </Text>
+        {b.error ? <Text color="warning">{cut(b.error, width)}</Text> : null}
         <Progress label="Done" value={done} max={Math.max(1, total)} valueText={`${done}/${total}`} />
         <Box flexDirection="row" flexWrap="wrap">
           {ORDER.filter(s => count(s) > 0).map(s => (
@@ -354,7 +524,7 @@ export const register: Register = on => {
                 {g.title} ({rows.length})
               </Text>
               {rows.map(t => {
-                const waits = t.blockedBy.filter(d => !isMet(d))
+                const waits = t.waitsFor ?? []
                 const note =
                   t.state === 'active'
                     ? (t.progress ?? t.rawStatus)
